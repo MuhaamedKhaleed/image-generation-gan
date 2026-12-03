@@ -8,7 +8,7 @@ A 64x64 DCGAN that trains from scratch on a folder of images, plus a GPU script 
 
 A free Kaggle T4 run (10 epochs, 4,690 steps, about 52 minutes) produced recognizable garments: sandals, dresses, tops, trousers, jackets. The top block is real data, the bottom block is generated.
 
-![Real vs generated](docs/gpu-v2-evidence.png)
+![Real vs generated](docs/5-gpu-v2-evidence.png)
 
 Caveats: visual check only, no FID or diversity score, garments not faces, some samples are blurry. Two earlier runs collapsed (discriminator loss 0.0); the cause and the fix (label smoothing plus annealed instance noise) are in [docs/gpu-training.md](docs/gpu-training.md).
 
