@@ -3,7 +3,11 @@
 Uses the package network topology from local_gan.model with an explicit device
 so free Kaggle/Colab GPUs work. Saves the same format-1 checkpoint that
 `dcgan sample` loads, plus a report and an evidence grid. This is a larger
-engineering run, not a face-quality, FID or diversity claim.
+engineering run, not a face-quality or diversity claim. With --fid-every it
+also measures FID (Frechet Inception Distance, lower is better) against real
+training garments using the pytorch-fid Inception weights, and writes small
+sample grids per measurement. Weights of the trained generator are never kept
+by the notebook workflow; only the numbers and images are.
 """
 
 import argparse
@@ -48,6 +52,19 @@ def main():
         help="Initial Gaussian sigma added to real and fake inputs, annealed "
         "linearly to 0 over the run; 0 disables",
     )
+    parser.add_argument(
+        "--fid-every",
+        type=int,
+        default=0,
+        help="Measure FID every N epochs (and after epoch 1); 0 disables. "
+        "Needs `pip install pytorch-fid`.",
+    )
+    parser.add_argument(
+        "--fid-samples",
+        type=int,
+        default=10000,
+        help="Generated and real images per FID measurement",
+    )
     args = parser.parse_args()
     import gzip
     import hashlib
@@ -66,6 +83,8 @@ def main():
         parser.error("--label-smooth must be within 0.5..1.0.")
     if not 0.0 <= args.instance_noise <= 1.0:
         parser.error("--instance-noise must be within 0.0..1.0.")
+    if args.fid_every and not 2 * args.fid_samples <= args.images:
+        parser.error("--fid-samples needs 2x that many --images (real vs floor).")
 
     import numpy as np
     import torch
@@ -73,7 +92,7 @@ def main():
     from torch import nn
     from torch.optim.adam import Adam
 
-    from local_gan.model import networks, sample
+    from local_gan.model import generate, networks, sample
 
     raw = (root / "train-images.gz").read_bytes()
     if hashlib.md5(raw).hexdigest() != "8d4fb7e6c68d591d4c3dfef9ec88bf0d":
@@ -114,6 +133,56 @@ def main():
     )
     start = time.time()
     history = []
+    fid_history = []
+    fid_floor = None
+    if args.fid_every:
+        out.mkdir(parents=True)
+        (out / "progress").mkdir()
+        from pytorch_fid.fid_score import calculate_frechet_distance
+        from pytorch_fid.inception import InceptionV3
+
+        inception = InceptionV3([InceptionV3.BLOCK_INDEX_BY_DIM[2048]]).to(device)
+        inception.eval()
+
+        def stats(batch_fn, count):
+            feats = []
+            for i in range(0, count, 250):
+                x = batch_fn(i, min(250, count - i)).to(device)
+                with torch.no_grad():
+                    feats.append(inception(x)[0].squeeze(-1).squeeze(-1).cpu())
+            f = torch.cat(feats).numpy().astype("float64")
+            return f.mean(0), np.cov(f, rowvar=False)
+
+        def real_batch(offset):
+            return lambda i, n: (data[offset + i : offset + i + n] + 1) / 2
+
+        real_stats = stats(real_batch(0), args.fid_samples)
+        other_stats = stats(real_batch(args.fid_samples), args.fid_samples)
+        fid_floor = float(calculate_frechet_distance(*real_stats, *other_stats))
+        print({"fid_floor_real_vs_real": round(fid_floor, 2)}, flush=True)
+        fixed = torch.randn(
+            16, args.latent, 1, 1, generator=torch.Generator().manual_seed(7)
+        )
+
+        def measure(epoch_number):
+            gen = torch.Generator().manual_seed(1234)
+
+            def fake_batch(i, n):
+                z = torch.randn(n, args.latent, 1, 1, generator=gen).to(device)
+                return (generate(g, z) + 1) / 2
+
+            fake_stats = stats(fake_batch, args.fid_samples)
+            value = float(calculate_frechet_distance(*fake_stats, *real_stats))
+            fid_history.append({"epoch": epoch_number, "step": steps, "fid": round(value, 2)})
+            print(fid_history[-1], flush=True)
+            grid = generate(g, fixed.to(device))
+            grid = ((grid.permute(0, 2, 3, 1).numpy() + 1) * 127.5).clip(0, 255)
+            sheet = Image.new("RGB", (8 * 66, 2 * 66), "white")
+            for k in range(16):
+                tile = Image.fromarray(grid[k].astype("uint8")).resize((64, 64))
+                sheet.paste(tile, ((k % 8) * 66, (k // 8) * 66))
+            sheet.save(out / "progress" / f"epoch-{epoch_number:02d}.png")
+
     for _epoch in range(args.epochs):
         order = torch.randperm(len(data)).tolist()
         for i in range(0, len(data), args.batch_size):
@@ -154,10 +223,17 @@ def main():
                 print(row, flush=True)
             if steps >= args.max_steps:
                 break
+        if args.fid_every and (
+            _epoch == 0
+            or (_epoch + 1) % args.fid_every == 0
+            or _epoch + 1 == args.epochs
+            or steps >= args.max_steps
+        ):
+            measure(_epoch + 1)
         if steps >= args.max_steps:
             break
 
-    out.mkdir(parents=True)
+    out.mkdir(parents=True, exist_ok=True)
     g.cpu()
     d.cpu()
     torch.save(
@@ -196,14 +272,22 @@ def main():
         "steps": steps,
         "elapsed_seconds": round(time.time() - start, 2),
         "history": history,
+        "fid": {
+            "samples_per_measurement": args.fid_samples,
+            "floor_real_vs_real": None if fid_floor is None else round(fid_floor, 2),
+            "by_epoch": fid_history,
+            "note": "pytorch-fid Inception pool3 features, 64x64 images upsampled "
+            "to 299, 10k generated vs 10k real training garments. Grayscale "
+            "garments, so values are not comparable to FID on photos.",
+        },
         "samples": len(paths),
         "checkpoint_sha256": hashlib.sha256(
             (out / "checkpoint.pt").read_bytes()
         ).hexdigest(),
         "run_status": (
             "Run record only, not a quality assertion. Inspect evidence-grid.png "
-            "to judge the samples; no FID, diversity or memorization score is "
-            "measured."
+            "to judge the samples; FID (if present above) is the only number, "
+            "and no diversity or memorization score is measured."
         ),
     }
     (out / "report.json").write_text(json.dumps(report, indent=2) + "\n")
