@@ -49,7 +49,7 @@ whole run instead of dropping to 0.0. Last logged rows: step 4400 g_loss
 5.61, d_loss 0.85, D(real) 0.89, D(fake) 0.33; step 4600 d_loss 0.40,
 D(fake) 0.05.
 
-![v2 evidence grid](gpu-v2-evidence.png)
+![v2 evidence grid](5-gpu-v2-evidence.png)
 
 Top: real Fashion-MNIST inputs. Bottom: DCGAN samples after training. Many
 samples are recognizable (sandals, dresses, tops, trousers, jackets); some are
