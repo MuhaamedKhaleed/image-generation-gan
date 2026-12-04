@@ -2,7 +2,7 @@
 
 A 64x64 DCGAN that trains from scratch on a folder of images, plus a GPU script for Fashion-MNIST garments with a FID measurement. No pretrained weights and no datasets are committed.
 
-![CI](https://github.com/MuhaamedKhaleed/image-generation-gan/actions/workflows/ci.yml/badge.svg?branch=gan-engineering-pilot)
+![CI](https://github.com/MuhaamedKhaleed/image-generation-gan/actions/workflows/ci.yml/badge.svg?branch=main)
 
 ## Result
 
