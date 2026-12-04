@@ -173,7 +173,9 @@ def main():
 
             fake_stats = stats(fake_batch, args.fid_samples)
             value = float(calculate_frechet_distance(*fake_stats, *real_stats))
-            fid_history.append({"epoch": epoch_number, "step": steps, "fid": round(value, 2)})
+            fid_history.append(
+                {"epoch": epoch_number, "step": steps, "fid": round(value, 2)}
+            )
             print(fid_history[-1], flush=True)
             grid = generate(g, fixed.to(device))
             grid = ((grid.permute(0, 2, 3, 1).numpy() + 1) * 127.5).clip(0, 255)
