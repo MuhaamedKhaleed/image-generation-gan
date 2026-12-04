@@ -49,9 +49,7 @@ whole run instead of dropping to 0.0. Last logged rows: step 4400 g_loss
 5.61, d_loss 0.85, D(real) 0.89, D(fake) 0.33; step 4600 d_loss 0.40,
 D(fake) 0.05.
 
-![v2 evidence grid](5-gpu-v2-evidence.png)
-
-Top: real Fashion-MNIST inputs. Bottom: DCGAN samples after training. Many
+The v2 sample image is replaced by the v3 grid below (same run settings, more epochs). Many
 samples are recognizable (sandals, dresses, tops, trousers, jackets); some are
 blurry or malformed. This is a visual check only: no FID, no diversity or
 memorization measure, 64x64 grayscale-as-RGB garments. The checkpoint was
@@ -59,6 +57,44 @@ deleted inside the run before output save (sha256
 7427d91a22ab73546b73eed49c0d8f3bf0d0404f2667c61f903d5b4e8e93c714 recorded
 for the record); no weights are stored anywhere. To get a checkpoint, rerun
 the command above (about 1 hour on a free T4).
+
+## v3 run: 30 epochs with FID
+
+`scripts/gpu_train.py` gained `--fid-every N` and `--fid-samples` (needs
+`pip install pytorch-fid`). It measures FID (Frechet Inception Distance, lower
+is better) after epoch 1 and every N epochs: 10,000 generated images against
+10,000 real training garments, with pytorch-fid Inception features on the
+64x64 images upsampled to 299. It also reports a floor: two different sets of
+10,000 real garments score 2.77 against each other. It writes a small sample
+grid per measurement from fixed noise.
+
+Kaggle run (private notebook, Tesla T4, seed 42, same settings as v2 except
+30 epochs): 14,070 steps, 9,277s, full 60,000 images.
+
+| Epoch | FID |
+| --- | --- |
+| 1 | 297.4 |
+| 5 | 225.8 |
+| 10 | 168.8 |
+| 15 | 148.0 |
+| 20 | 143.6 |
+| 25 | 140.0 |
+| 30 | 159.9 |
+
+![Real vs generated: epoch 1, 10, 30](1-gpu-v3-fid-evidence.png)
+
+FID fell from 297 to 140 by epoch 25, then rose to 160 at epoch 30, so the
+final model is not the best one measured. Epoch 30 still beats epoch 10
+(168.8), but the gain from 10 to 30 epochs is small and not steady. Samples
+at epoch 30 are clearly recognizable garments (sandals, boots, trousers,
+dresses) with some blurry or malformed ones. Even the best FID of 140 is far
+from the real-vs-real floor of 2.77.
+
+Limits: one seed, one run. FID on 64x64 grayscale-as-RGB garments is not
+comparable to FID on photos. No diversity or memorization measure. The
+generator weights were deleted inside the run, so epoch 25 cannot be
+recovered; saving the best epoch's weights was out of scope because no
+weights are published.
 
 ## Face generation options (research, not adopted)
 
