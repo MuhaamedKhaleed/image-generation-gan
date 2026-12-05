@@ -4,6 +4,10 @@ A 64x64 DCGAN that trains from scratch on a folder of images, plus a GPU script 
 
 ![CI](https://github.com/MuhaamedKhaleed/image-generation-gan/actions/workflows/ci.yml/badge.svg?branch=main)
 
+## Live demo
+
+Try the trained generator in the browser, no install: https://fashion-dcgan-garment-demo.streamlit.app/
+
 ## Result
 
 Latest run: a free Colab T4 (18,291 steps, ~39 epochs inside a 3.3-hour cap) on all 60,000 Fashion-MNIST garments, with an EMA (averaged) generator and keep-best checkpointing. Best FID 133.34 at epoch 20 (that checkpoint is the one saved); the final epoch 39 scored 153.36. Evidence grid and report: https://huggingface.co/muhamedkhaleed/fashion-dcgan
