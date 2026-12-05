@@ -239,8 +239,7 @@ def main():
             fake = g(noise)
             sigma = args.instance_noise * max(
                 0.0,
-                1.0
-                - steps / max(1.0, args.noise_anneal_fraction * total_steps),
+                1.0 - steps / max(1.0, args.noise_anneal_fraction * total_steps),
             )
             real_in = real + sigma * torch.randn_like(real)
             fake_in = fake + sigma * torch.randn_like(fake)
@@ -262,7 +261,9 @@ def main():
             if g_ema is not None:
                 with torch.no_grad():
                     for pe, pg in zip(
-                        g_ema.state_dict().values(), g.state_dict().values()
+                        g_ema.state_dict().values(),
+                        g.state_dict().values(),
+                        strict=True,
                     ):
                         if pe.dtype.is_floating_point:
                             pe.mul_(args.ema).add_(pg, alpha=1 - args.ema)
@@ -292,7 +293,9 @@ def main():
             break
         if args.max_hours and time.time() - start > args.max_hours * 3600:
             print({"stopped_early_after_epoch": _epoch + 1}, flush=True)
-            if args.fid_every and (not fid_history or fid_history[-1]["epoch"] != _epoch + 1):
+            if args.fid_every and (
+                not fid_history or fid_history[-1]["epoch"] != _epoch + 1
+            ):
                 measure(_epoch + 1)
             break
 
