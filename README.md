@@ -24,7 +24,22 @@ Earlier run: a free Kaggle T4 (30 epochs, 14,070 steps, about 2.6 hours), no EMA
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | FID (lower is better) | 297 | 226 | 169 | 148 | 144 | 140 | 160 |
 
+![FID per measured epoch, both runs](docs/figures/gan-fid-curves.png)
+
 Real vs real scores 2.8, so the model is far from the data. FID improves until the instance noise finishes annealing, then degrades (140 to 160 in the old run, 133 to ~150+ in the new one); keep-best keeps the best measured model instead of the last one. One seed, one run. Garments, not faces, so FID is not comparable to photo benchmarks. Samples are visibly recognizable but some are blurry or malformed. Details and the two earlier collapsed runs (cause and fix) are in [docs/gpu-training.md](docs/gpu-training.md).
+
+![Sixteen garments sampled from the saved generator in the live demo](docs/figures/gan-demo-samples.png)
+
+Screenshot of the live app at seed 42: sixteen samples drawn from the keep-best checkpoint in the browser, with no local setup.
+
+The app source is in [`demo/`](demo/) in this repository. Run it yourself:
+
+```sh
+python -m venv .venv && . .venv/bin/activate
+pip install -e .                         # this project, for the `local_gan` package
+pip install -r demo/requirements.txt     # streamlit, torch, huggingface_hub
+streamlit run demo/app.py
+```
 
 ## Run it
 
